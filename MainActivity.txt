@@ -1,0 +1,108 @@
+package com.example.test;
+
+import android.content.Context;
+import android.graphics.Color;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.Button;
+import android.widget.TextView;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.test.R;
+
+public class MainActivity extends AppCompatActivity implements SensorEventListener {
+
+    private SensorManager sensorManager;
+    private Sensor lightSensor;
+    private TextView luxTextView;
+    private View colorRectangle;
+
+    // Színek HSV (Hue, Saturation, Value/Fényerő) formátumban
+    private float[] currentHsv = new float[3];
+    private float currentLux = 0f;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        luxTextView = findViewById(R.id.luxTextView);
+        colorRectangle = findViewById(R.id.colorRectangle);
+        Button btnRed = findViewById(R.id.btnRed);
+        Button btnGreen = findViewById(R.id.btnGreen);
+        Button btnBlue = findViewById(R.id.btnBlue);
+
+        // Alapértelmezett szín beállítása: Piros
+        Color.colorToHSV(Color.RED, currentHsv);
+
+        // Gombok eseménykezelői (Ha rányomsz, változik az alap szín)
+        btnRed.setOnClickListener(v -> changeBaseColor(Color.RED));
+        btnGreen.setOnClickListener(v -> changeBaseColor(Color.GREEN));
+        btnBlue.setOnClickListener(v -> changeBaseColor(Color.BLUE));
+
+        // Szenzor beállítása
+        sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        if (sensorManager != null) {
+            lightSensor = sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT);
+        }
+    }
+
+    private void changeBaseColor(int color) {
+        Color.colorToHSV(color, currentHsv);
+        updateRectangleBrightness();
+    }
+
+    private void updateRectangleBrightness() {
+        // A fényerőt 0 és 1000 lux között nézzük (egy átlagos szoba/iroda ennyi)
+        float brightness = currentLux / 1000f;
+
+        // Biztosítjuk, hogy a fényerő 0 és 1 között maradjon
+        if (brightness > 1f)
+            brightness = 1f;
+        // Hogy sose legyen teljesen koromfekete, adunk neki egy 10%-os minimumot
+        if (brightness < 0.1f)
+            brightness = 0.1f;
+
+        // currentHsv[2] a "Value", azaz a fényerő a színben
+        currentHsv[2] = brightness;
+
+        // Frissítjük a téglalap színét az új fényerővel
+        colorRectangle.setBackgroundColor(Color.HSVToColor(currentHsv));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (lightSensor != null) {
+            sensorManager.registerListener(this, lightSensor, SensorManager.SENSOR_DELAY_UI);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (sensorManager != null) {
+            sensorManager.unregisterListener(this);
+        }
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (event.sensor.getType() == Sensor.TYPE_LIGHT) {
+            currentLux = event.values[0];
+            luxTextView.setText("Fényerő: " + currentLux + " Lux");
+
+            // Ha változik a fény, frissítjük a téglalap színét is
+            updateRectangleBrightness();
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        // Ide nem kell írnunk semmit
+    }
+}
